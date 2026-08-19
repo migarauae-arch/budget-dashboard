@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Budget Dashboard</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --page-plane:     #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --grid:           #e1e0d9;
+    --axis:           #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --success:        #006300;
+    --series-1: #2a78d6; /* blue */
+    --series-2: #eb6834; /* orange */
+    --series-3: #1baf7a; /* aqua */
+    --series-4: #eda100; /* yellow */
+    --series-5: #e87ba4; /* magenta */
+    --series-6: #008300; /* green */
+    --series-7: #4a3aa7; /* violet */
+    --series-8: #e34948; /* red */
+    --seq-300: #6da7ec;
+    --seq-450: #2a78d6;
+    --seq-600: #184f95;
+    --status-good: #0ca30c;
+    --status-warning: #fab219;
+    --status-serious: #ec835a;
+    --status-critical: #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-1:      #1a1a19;
+      --page-plane:     #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --grid:           #2c2c2a;
+      --axis:           #383835;
+      --border:         rgba(255,255,255,0.10);
+      --success:        #0ca30c;
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --series-4: #c98500;
+      --series-5: #d55181;
+      --series-6: #008300;
+      --series-7: #9085e9;
+      --series-8: #e66767;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1:      #1a1a19;
+    --page-plane:     #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --grid:           #2c2c2a;
+    --axis:           #383835;
+    --border:         rgba(255,255,255,0.10);
+    --success:        #0ca30c;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
+    --series-6: #008300;
+    --series-7: #9085e9;
+    --series-8: #e66767;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page-plane);
+    color: var(--text-primary);
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 20px 64px; }
+
+  header.top { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom: 18px; flex-wrap: wrap;}
+  header.top h1 { font-size: 22px; margin: 0 0 4px; }
+  header.top p { margin: 0; color: var(--text-secondary); font-size: 13px; }
+  .theme-toggle {
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+    border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer;
+  }
+
+  nav.tabs { display:flex; gap:6px; margin-bottom: 20px; border-bottom: 1px solid var(--grid); flex-wrap: wrap;}
+  nav.tabs button {
+    appearance:none; border:none; background:transparent; color: var(--text-secondary);
+    font-size: 14px; padding: 10px 14px; cursor:pointer; border-bottom: 2px solid transparent;
+    font-weight: 600;
+  }
+  nav.tabs button.active { color: var(--text-primary); border-bottom-color: var(--series-1); }
+  nav.tabs button:hover { color: var(--text-primary); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .stat-row { display:grid; grid-template-columns: repeat(auto-fit, minmax(190px,1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat-tile {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .stat-tile .label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+  .stat-tile .value { font-size: 22px; font-weight: 700; }
+  .stat-tile .sub { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+
+  section.card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px; margin-bottom: 20px;
+  }
+  section.card h2 { font-size: 15px; margin: 0 0 2px; }
+  .subhead { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted); margin: 0 0 8px; }
+  section.card .desc { font-size: 12px; color: var(--text-muted); margin: 0 0 14px; }
+  section.card .desc input[type="number"] {
+    border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; font-size: 12px;
+    background: var(--surface-1); color: var(--text-primary);
+  }
+  .card-grid { display:grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .card-grid { grid-template-columns: 1fr; } }
+
+  table { width:100%; border-collapse: collapse; font-size: 13px; }
+  table.tabular-nums td, table.tabular-nums th { font-variant-numeric: tabular-nums; }
+  th { text-align:left; color: var(--text-muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .02em; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--grid); color: var(--text-primary); }
+  td.num, th.num { text-align: right; }
+  tr:last-child td { border-bottom: none; }
+  tr.total-row td { font-weight: 700; border-top: 1px solid var(--axis); }
+
+  .legend { display:flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--text-secondary); }
+  .legend .item { display:flex; align-items:center; gap:6px; }
+  .legend .swatch { width:10px; height:10px; border-radius: 2px; display:inline-block; }
+
+  .tooltip {
+    position: absolute; pointer-events:none; background: var(--text-primary); color: var(--surface-1);
+    font-size: 11px; padding: 5px 8px; border-radius: 6px; transform: translate(-50%,-110%);
+    white-space: nowrap; opacity: 0; transition: opacity .1s; z-index: 10;
+  }
+
+  .badge { display:inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight:600; }
+  .badge.good { background: rgba(12,163,12,.12); color: var(--status-good); }
+  .badge.warning { background: rgba(250,178,25,.16); color: #9a6b00; }
+  .badge.muted { background: rgba(137,135,129,.16); color: var(--text-muted); }
+
+  .meter { margin-bottom: 14px; }
+  .meter .meter-head { display:flex; justify-content:space-between; font-size: 12px; margin-bottom: 5px; }
+  .meter .track { height: 8px; border-radius: 6px; background: var(--grid); overflow:hidden; }
+  .meter .fill { height: 100%; border-radius: 6px; background: var(--series-1); }
+
+  .note {
+    font-size: 12px; color: var(--text-secondary); background: var(--page-plane);
+    border: 1px dashed var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 8px;
+  }
+
+  .empty-state { text-align:center; padding: 30px 10px; color: var(--text-muted); font-size: 13px; }
+
+  .chart-wrap { position: relative; }
+  svg.chart { width: 100%; height: auto; display:block; overflow: visible; }
+  .bar { transition: opacity .1s; }
+  .bar:hover { opacity: .82; }
+  .axis-label { fill: var(--text-muted); font-size: 10px; }
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .line-path { fill:none; stroke-width:2; }
+  .area-path { opacity: .12; }
+  .dot { transition: r .1s; }
+
+  footer.foot { margin-top: 30px; font-size: 11px; color: var(--text-muted); text-align:center; }
+
+  .liab-toolbar { display:flex; align-items:center; gap:8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .liab-status { font-size: 12px; color: var(--text-muted); margin-right: 4px; white-space: nowrap; }
+  .liab-status.dirty { color: var(--status-warning); font-weight: 600; }
+  .tbtn:disabled { opacity: .4; cursor: default; }
+  table.editable td.computed { color: var(--text-muted); background: var(--page-plane); }
+  .tbtn {
+    border: 1px solid var(--border); background: var(--page-plane); color: var(--text-primary);
+    border-radius: 7px; padding: 6px 11px; font-size: 12px; cursor:pointer; font-weight:600;
+    display:inline-block;
+  }
+  .tbtn:hover { background: var(--grid); }
+  .tbtn.primary { background: var(--series-1); color:#fff; border-color: var(--series-1); }
+  .tbtn-spacer { flex: 1; }
+  .liab-addcol-form { display:flex; gap:8px; align-items:center; margin-bottom: 12px; flex-wrap: wrap; }
+  .liab-addcol-form input[type="text"] {
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+    border-radius: 6px; padding: 6px 8px; font-size: 12px; min-width: 180px;
+  }
+  .liab-addcol-form select {
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+    border-radius: 6px; padding: 6px 8px; font-size: 12px;
+  }
+  table.editable td { padding: 2px 4px; }
+  table.editable input {
+    width: 100%; border: 1px solid transparent; background: transparent; color: var(--text-primary);
+    font-size: 13px; font-family: inherit; padding: 5px 6px; border-radius: 6px; box-sizing: border-box;
+  }
+  table.editable input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
+  table.editable input:hover { border-color: var(--border); }
+  table.editable input:focus { border-color: var(--series-1); outline: none; background: var(--page-plane); }
+  table.editable select.cur-select {
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+    border-radius: 6px; padding: 4px 6px; font-size: 12px;
+  }
+  .col-remove, .row-remove {
+    cursor:pointer; color: var(--text-muted); font-weight:700; padding: 0 4px; border-radius:4px;
+  }
+  .col-remove:hover, .row-remove:hover { color: var(--status-critical); background: var(--grid); }
+
+  .data-bar {
+    display:flex; align-items:center; gap:10px; flex-wrap: wrap;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 16px; font-size: 13px;
+  }
+  .data-bar .data-bar-status { color: var(--text-secondary); flex: 1; min-width: 180px; }
+  .data-bar .data-bar-status.dirty { color: var(--status-warning); font-weight: 600; }
+  .data-bar .data-bar-status.connected { color: var(--status-good); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Budget Dashboard</h1>
+      <p>Built from <strong>Buget Update Lalco.xlsx</strong> · generated Aug 17, 2026</p>
+    </div>
+    <button class="theme-toggle" id="themeToggle">🌙 Dark mode</button>
+  </header>
+
+  <div class="data-bar">
+    <span class="data-bar-status" id="dataBarStatus">☁ Connecting to your data…</span>
+    <button class="tbtn primary" id="dataBarSyncNow">☁ Sync now</button>
+    <button class="tbtn" id="dataBarOpen" title="Import a backup JSON file you exported earlier">📂 Import backup</button>
+    <button class="tbtn" id="dataBarSave" title="Download a local backup copy of everything">💾 Export backup</button>
+    <input type="file" id="dataBarLoadInput" accept="application/json" style="display:none">
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="financial" class="active">Financial</button>
+    <button data-tab="grocery">Grocery</button>
+    <button data-tab="health">Weight &amp; Habits</button>
+    <button data-tab="exams">Exam Goals</button>
+  </nav>
+
+  <div id="panel-financial" class="panel active"></div>
+  <div id="panel-grocery" class="panel"></div>
+  <div id="panel-health" class="panel"></div>
+  <div id="panel-exams" class="panel"></div>
+
+  <footer class="foot">Personal dashboard — figures pulled directly from your spreadsheet. Some sheet sections had blank or placeholder rows; those are shown as zero / not yet logged.</footer>
+</div>
+</div>
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const DATA = {"grocery": {"months": ["Jan 2025", "Feb 2025", "Mar 2025", "Apr 2025", "May 2025", "Jun 2025"], "category_totals": {"Fruits": 19320.8, "Vegetables": 13300.33, "Dairy": 0, "Bakery": 0, "Meat and fish": 0, "Cereals": 0, "Drinks": 0, "Household": 0, "Personal care": 0}, "category_monthly": {"Fruits": {"Jan 2025": 5333, "Feb 2025": 2719.5, "Mar 2025": 2635.4, "Apr 2025": 4428, "May 2025": 2490.5, "Jun 2025": 1714.4}, "Vegetables": {"Jan 2025": 5308.0, "Feb 2025": 803, "Mar 2025": 1052, "Apr 2025": 2160, "May 2025": 2295, "Jun 2025": 1682.33}, "Dairy": {"Jan 2025": 0, "Feb 2025": 0, "Mar 2025": 0, "Apr 2025": 0, "May 2025": 0, "Jun 2025": 0}, "Bakery": {"Jan 2025": 0, "Feb 2025": 0, "Mar 2025": 0, "Apr 2025": 0, "May 2025": 0, "Jun 2025": 0}, "Meat and fish": {"Jan 2025": 0, "Feb 2025": 0, "Mar 2025": 0, "Apr 2025": 0, "May 2025": 0, "Jun 2025": 0}, "Cereals": {"Jan 2025": 0, "Feb 2025": 0, "Mar 2025": 0, "Apr 2025": 0, "May 2025": 0, "Jun 2025": 0}, "Drinks": {"Jan 2025": 0, "Feb 2025": 0, "Mar 2025": 0, "Apr 2025": 0, "May 2025": 0, "Jun 2025": 0}, "Household": {"Jan 2025": 0, "Feb 2025": 0, "Mar 2025": 0, "Apr 2025": 0, "May 2025": 0, "Jun 2025": 0}, "Personal care": {"Jan 2025": 0, "Feb 2025": 0, "Mar 2025": 0, "Apr 2025": 0, "May 2025": 0, "Jun 2025": 0}}, "grand_monthly": {"Jan 2025": 10641.0, "Feb 2025": 3522.5, "Mar 2025": 3687.4, "Apr 2025": 6588, "May 2025": 4785.5, "Jun 2025": 3396.73}, "grand_total": 32621.13, "top_items": [{"item": "grapes", "category": "Fruits", "total": 4469}, {"item": "Mango", "category": "Fruits", "total": 4469}, {"item": "Beets", "category": "Vegetables", "total": 4410}, {"item": "Cabbage", "category": "Vegetables", "total": 4410}, {"item": "Apples", "category": "Fruits", "total": 4204}, {"item": "pineapple", "category": "Fruits", "total": 4204}, {"item": "Red Onions", "category": "Vegetables", "total": 1487}, {"item": "green chilli", "category": "Vegetables", "total": 1487}, {"item": "Cucumbers", "category": "Vegetables", "total": 1134.58}, {"item": "Tender/Tambili", "category": "Fruits", "total": 1044.4}, {"item": "Avocados", "category": "Fruits", "total": 930.4}, {"item": "Nai Miris", "category": "Vegetables", "total": 371.75}, {"item": "guava", "category": "Fruits", "total": 0}, {"item": "Dates", "category": "Fruits", "total": 0}, {"item": "Bananas", "category": "Fruits", "total": 0}], "item_count": 130}, "finance": {"liabilities": [{"destination": "Sampath Credit (LKR)", "credit_limit": 100000, "outstanding_lkr": null, "outstanding_aed": 0, "available_balance": 100000}, {"destination": "HNB Credit (LKR)", "credit_limit": 45000, "outstanding_lkr": 3500, "outstanding_aed": 38.7074984890013, "available_balance": 41500}, {"destination": "BOC Credit (LKR)", "credit_limit": 200000, "outstanding_lkr": null, "outstanding_aed": 0, "available_balance": 200000}, {"destination": "NDB Credit (LKR)", "credit_limit": 80000, "outstanding_lkr": null, "outstanding_aed": 0, "available_balance": 80000}, {"destination": "ADCB Credit 1 (AED)", "credit_limit": 5000, "outstanding_lkr": null, "outstanding_aed": 2650, "available_balance": 2350}, {"destination": "ADCB Credit 2 (AED)", "credit_limit": 5000, "outstanding_lkr": null, "outstanding_aed": 3150, "available_balance": 1850}, {"destination": "EIB Credit (AED)", "credit_limit": 5000, "outstanding_lkr": null, "outstanding_aed": 0, "available_balance": 5000}, {"destination": "Mashreq Credit (AED)", "credit_limit": 7500, "outstanding_lkr": null, "outstanding_aed": 4850, "available_balance": 2650}, {"destination": "Tabby (AED)", "credit_limit": 6000, "outstanding_lkr": null, "outstanding_aed": 5200, "available_balance": 800}, {"destination": "Other", "credit_limit": null, "outstanding_lkr": null, "outstanding_aed": null, "available_balance": null}, {"destination": "BABA", "credit_limit": null, "outstanding_lkr": null, "outstanding_aed": 0, "available_balance": null}, {"destination": "Ammi", "credit_limit": null, "outstanding_lkr": 200000, "outstanding_aed": 2213.65152, "available_balance": null}, {"destination": "Nangi", "credit_limit": null, "outstanding_lkr": null, "outstanding_aed": null, "available_balance": null}, {"destination": "BABA appachchi", "credit_limit": null, "outstanding_lkr": 300000, "outstanding_aed": 3320.47728, "available_balance": null}, {"destination": "Car/ Bike Service", "credit_limit": null, "outstanding_lkr": null, "outstanding_aed": null, "available_balance": null}, {"destination": "Saving Settlement", "credit_limit": null, "outstanding_lkr": null, "outstanding_aed": null, "available_balance": null}, {"destination": "To fixed dipposit", "credit_limit": null, "outstanding_lkr": null, "outstanding_aed": null, "available_balance": null}], "liab_totals": {"outstanding_lkr": 503500, "outstanding_aed": 21422.836298489, "available_balance": 434150}, "savings": [{"bank": "BOC (Main)", "monthly_savings_balance": null, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 0, "to_fd": null}, {"bank": "BOC (Ran Ulpatha)", "monthly_savings_balance": null, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 0, "to_fd": null}, {"bank": "SAMPATH 1 (298)", "monthly_savings_balance": 10000, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 10000, "to_fd": null}, {"bank": "SAMAPATH 2 (528)", "monthly_savings_balance": 100, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 100, "to_fd": null}, {"bank": "SAMAPATH PFCA (USD)", "monthly_savings_balance": 102, "expenses_from_savings": null, "actual_savings_fx": 102, "actual_savings_lkr": 33871.5378, "to_fd": null}, {"bank": "Commercial bank", "monthly_savings_balance": null, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 0, "to_fd": null}, {"bank": "ADCB (AED)", "monthly_savings_balance": 50, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 0, "to_fd": null}, {"bank": "Pink Wallet (AED)", "monthly_savings_balance": null, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": null, "to_fd": null}, {"bank": "wepay", "monthly_savings_balance": null, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 0, "to_fd": null}, {"bank": "Savings Yohan", "monthly_savings_balance": 10100, "expenses_from_savings": 0, "actual_savings_fx": null, "actual_savings_lkr": 10100, "to_fd": 0}, {"bank": "NDB 1 Easy", "monthly_savings_balance": 50000, "expenses_from_savings": null, "actual_savings_fx": 4500, "actual_savings_lkr": 0, "to_fd": 50000}, {"bank": "NDB 2 Real", "monthly_savings_balance": 50000, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 0, "to_fd": 50000}, {"bank": "PAN Asia Bank", "monthly_savings_balance": null, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 0, "to_fd": null}, {"bank": "NSB bank", "monthly_savings_balance": null, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 0, "to_fd": null}, {"bank": "Sampath BABA", "monthly_savings_balance": null, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 0, "to_fd": null}, {"bank": "BOC (USD)", "monthly_savings_balance": null, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": null, "to_fd": null}, {"bank": "Baba HNB", "monthly_savings_balance": null, "expenses_from_savings": null, "actual_savings_fx": null, "actual_savings_lkr": 0, "to_fd": null}, {"bank": "ADCB (AED)", "monthly_savings_balance": null, "expenses_from_savings": null, "actual_savings_fx": 0, "actual_savings_lkr": 0, "to_fd": null}, {"bank": "Savings Hasini", "monthly_savings_balance": 100000, "expenses_from_savings": 0, "actual_savings_fx": null, "actual_savings_lkr": 0, "to_fd": 100000}], "savings_total_lkr": 54071.54, "fixed_deposits": [{"bank": "NDB", "amount": 110000, "interest_rate_aer": 0.0725, "term": "12 Months", "maturity_date": "26/05/2026", "maturity_amount": 110664.58333333333, "earned_interest": 598.125}, {"bank": "NDB", "amount": 110664.58333333333, "interest_rate_aer": 0.0725, "term": "12 Months", "maturity_date": "26/05/2027", "maturity_amount": 111333.18185763889, "earned_interest": 601.738671875}], "other_income_to_collect": [{"source": "Sanduni", "monthly": 150, "total": 13800}], "financial_income": [{"source": "Hasini Salary AED", "amount_aed": 4000}, {"source": "Yohan Salary AED", "amount_aed": 5000}], "financial_income_total_aed": 9000, "payment_plan_header": {"I": "ADCB 1", "J": "ADCB 2", "K": "Tabby", "L": "Tabby", "M": "Mashreq"}, "payment_plan_month_label": {"I": "4th (380)", "J": "4th (530)", "K": "10th", "L": "22nd", "M": "19th(500)"}, "payment_plan_rows": [{"month": "2026-09-01T00:00:00", "ADCB1": 400, "ADCB2": 150, "Tabby1": 2500, "Tabby2": 150, "Mashreq": 1650, "monthly_total": 4850}, {"month": "2026-10-01T00:00:00", "ADCB1": 0, "ADCB2": 0, "Tabby1": 0, "Tabby2": 0, "Mashreq": 0, "monthly_total": 0}, {"month": "2026-11-01T00:00:00", "ADCB1": 0, "ADCB2": 0, "Tabby1": 0, "Tabby2": 0, "Mashreq": 0, "monthly_total": 0}, {"month": "2026-12-01T00:00:00", "ADCB1": 0, "ADCB2": 0, "Tabby1": 0, "Tabby2": 0, "Mashreq": 0, "monthly_total": 0}, {"month": "2027-01-01T00:00:00", "ADCB1": 0, "ADCB2": 0, "Tabby1": 0, "Tabby2": 0, "Mashreq": 0, "monthly_total": 0}, {"month": "2027-02-01T00:00:00", "ADCB1": 0, "ADCB2": 0, "Tabby1": 0, "Tabby2": 0, "Mashreq": 0, "monthly_total": 0}, {"month": "2027-03-01T00:00:00", "ADCB1": 0, "ADCB2": 0, "Tabby1": 0, "Tabby2": 0, "Mashreq": 0, "monthly_total": 0}, {"month": "2027-04-01T00:00:00", "ADCB1": 0, "ADCB2": 0, "Tabby1": 0, "Tabby2": 0, "Mashreq": 0, "monthly_total": 0}, {"month": "2027-05-01T00:00:00", "ADCB1": 0, "ADCB2": 0, "Tabby1": 0, "Tabby2": 0, "Mashreq": 0, "monthly_total": 0}, {"month": "2027-06-01T00:00:00", "ADCB1": 0, "ADCB2": 0, "Tabby1": 0, "Tabby2": 0, "Mashreq": 0, "monthly_total": 0}], "payment_plan_totals": {"ADCB1": 400, "ADCB2": 150, "Tabby1": 2500, "Tabby2": 150, "Mashreq": 1650, "grand_total": 4850}, "other_income_to_collect_total": 13800, "derived": {"lkr_cards_outstanding": 3500, "lkr_cards_available": 421500, "lkr_cards_limit": 425000, "aed_cards_outstanding": 15850, "aed_cards_available": 12650, "aed_cards_limit": 28500, "family_loans_outstanding_lkr": 500000}, "fd_totals": {"amount": 220664.5833333333, "maturity": 221997.76519097222, "interest": 1199.863671875}}, "weightloss": {"start_weight_kg": 86, "targets": [{"weight_kg": 82, "study_hrs": 30, "meditate_hrs": 30, "label": "Milestone 1"}, {"weight_kg": 78, "study_hrs": 60, "meditate_hrs": 60, "label": "Milestone 2"}], "tracking_period": "Jul 1, 2026 \u2013 Aug 31, 2026", "logged_entries": 0, "daily_routine": [{"start": "5:30 AM", "end": "5:45 AM", "activity": "Wake up"}, {"start": "5:45 AM", "end": "6:30 AM", "activity": "Meditation"}, {"start": "6:30 AM", "end": "7:00 AM", "activity": "Prepare for Office"}, {"start": "7:00 AM", "end": null, "activity": "Leave From Home"}, {"start": "1:00 PM", "end": "1:30 PM", "activity": "Meditation"}, {"start": "3:00 PM", "end": "5:00 PM", "activity": "Study"}, {"start": "5:00 PM", "end": "6:00 PM", "activity": "Relax"}, {"start": "6:00 PM", "end": null, "activity": "Leave From Office"}, {"start": "7:00 PM", "end": "7:30 PM", "activity": "Dinner"}, {"start": "7:30 PM", "end": "8:30 PM", "activity": "Relax"}, {"start": "8:30 PM", "end": "10:00 PM", "activity": "Jogging or Yoga"}, {"start": "10:00 PM", "end": "10:30 PM", "activity": "Prepare for Next Day"}, {"start": "11:00 PM", "end": null, "activity": "Sleep"}]}, "exam": [{"exam": "Microsoft Azure Administrator", "type": "Exam and Practice", "current_status": "0 Knodladge", "status": null}, {"exam": "Microsoft 365 Administrator", "type": "Exam and Practice", "current_status": "0 Knodladge", "status": null}, {"exam": "Cyber Security", "type": "Exam and Practice", "current_status": "0 Knodladge", "status": null}, {"exam": "Linux", "type": "Practice", "current_status": "Beginnner", "status": null}, {"exam": "English", "type": "Class and Practice", "current_status": "Woking Profetional", "status": "Practicing"}, {"exam": "Tamil", "type": "Practice", "current_status": "Beginnner", "status": "Practicing"}, {"exam": "Hindi", "type": "Practice", "current_status": "Beginnner", "status": "Practicing"}]};
+
+const fmt = (n, opts={}) => {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  return Number(n).toLocaleString('en-US', {maximumFractionDigits: opts.dp ?? 0, minimumFractionDigits: opts.dp ?? 0});
+};
+const money = (n, cur, dp=0) => n === null || n === undefined ? '—' : `${cur} ${fmt(n,{dp})}`;
+
+const tooltip = document.getElementById('tooltip');
+function showTip(evt, html) {
+  tooltip.innerHTML = html;
+  tooltip.style.opacity = 1;
+  const rect = document.body.getBoundingClientRect();
+  tooltip.style.left = (evt.clientX - rect.left) + 'px';
+  tooltip.style.top = (evt.clientY - rect.top) + 'px';
+}
+function moveTip(evt) {
+  const rect = document.body.getBoundingClientRect();
+  tooltip.style.left = (evt.clientX - rect.left) + 'px';
+  tooltip.style.top = (evt.clientY - rect.top) + 'px';
+}
+function hideTip() { tooltip.style.opacity = 0; }
+
+// ---------- Chart: vertical bar (single series) ----------
+function barChart({labels, values, color='var(--series-1)', height=220, valueFmt=(v)=>fmt(v), unit=''}) {
+  const W = 640, H = height, padL = 46, padR = 10, padT = 16, padB = 34;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const max = Math.max(1, ...values) * 1.15;
+  const n = labels.length;
+  const bandW = plotW / n;
+  const barW = Math.max(6, Math.min(38, bandW * 0.55));
+  const yTicks = 4;
+  let gridSvg = '';
+  for (let i=0;i<=yTicks;i++) {
+    const y = padT + plotH - (plotH * i/yTicks);
+    const val = max * i/yTicks;
+    gridSvg += `<line class="grid-line" x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}"/>`;
+    gridSvg += `<text class="axis-label" x="${padL-6}" y="${y+3}" text-anchor="end">${fmt(val)}</text>`;
+  }
+  let bars = '';
+  labels.forEach((lab, i) => {
+    const v = values[i] || 0;
+    const barH = plotH * (v/max);
+    const x = padL + bandW*i + (bandW-barW)/2;
+    const y = padT + plotH - barH;
+    bars += `<rect class="bar" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(barH,1).toFixed(1)}" rx="3" fill="${color}"
+      data-label="${lab}" data-value="${v}" />`;
+    bars += `<text class="axis-label" x="${(x+barW/2).toFixed(1)}" y="${H-10}" text-anchor="middle">${lab}</text>`;
+  });
+  const svg = `<svg class="chart" viewBox="0 0 ${W} ${H}">
+    ${gridSvg}
+    <line class="axis-line" x1="${padL}" x2="${padL}" y1="${padT}" y2="${padT+plotH}"/>
+    <line class="axis-line" x1="${padL}" x2="${W-padR}" y1="${padT+plotH}" y2="${padT+plotH}"/>
+    ${bars}
+  </svg>`;
+  return {svg, valueFmt, unit};
+}
+
+function mountBar(container, cfg) {
+  const {svg} = barChart(cfg);
+  container.innerHTML = svg;
+  container.querySelectorAll('.bar').forEach(el => {
+    el.addEventListener('mousemove', (e) => {
+      const lab = el.getAttribute('data-label');
+      const val = +el.getAttribute('data-value');
+      showTip(e, `<strong>${lab}</strong><br>${cfg.valueFmt ? cfg.valueFmt(val) : fmt(val)}${cfg.unit||''}`);
+    });
+    el.addEventListener('mouseleave', hideTip);
+  });
+}
+
+// ---------- Chart: grouped bar (multi series) ----------
+function mountGroupedBar(container, {labels, series, height=240, valueFmt=(v)=>fmt(v)}) {
+  const W = 640, H = height, padL = 50, padR = 10, padT = 16, padB = 34;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const n = labels.length;
+  const sN = series.length;
+  const bandW = plotW / n;
+  const groupW = bandW * 0.72;
+  const barW = Math.max(4, groupW / sN - 2);
+  const max = Math.max(1, ...series.flatMap(s=>s.values)) * 1.15;
+  const yTicks = 4;
+  let gridSvg = '';
+  for (let i=0;i<=yTicks;i++) {
+    const y = padT + plotH - (plotH * i/yTicks);
+    const val = max * i/yTicks;
+    gridSvg += `<line class="grid-line" x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}"/>`;
+    gridSvg += `<text class="axis-label" x="${padL-6}" y="${y+3}" text-anchor="end">${fmt(val)}</text>`;
+  }
+  let bars = '';
+  labels.forEach((lab, i) => {
+    const groupX = padL + bandW*i + (bandW-groupW)/2;
+    series.forEach((s, si) => {
+      const v = s.values[i] || 0;
+      const barH = plotH * (v/max);
+      const x = groupX + si*(barW+2);
+      const y = padT + plotH - barH;
+      bars += `<rect class="bar" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(barH,1).toFixed(1)}" rx="2" fill="${s.color}"
+        data-label="${lab}" data-series="${s.name}" data-value="${v}"/>`;
+    });
+    bars += `<text class="axis-label" x="${(groupX+groupW/2).toFixed(1)}" y="${H-10}" text-anchor="middle">${lab}</text>`;
+  });
+  const svg = `<svg class="chart" viewBox="0 0 ${W} ${H}">
+    ${gridSvg}
+    <line class="axis-line" x1="${padL}" x2="${padL}" y1="${padT}" y2="${padT+plotH}"/>
+    <line class="axis-line" x1="${padL}" x2="${W-padR}" y1="${padT+plotH}" y2="${padT+plotH}"/>
+    ${bars}
+  </svg>`;
+  container.innerHTML = svg;
+  container.querySelectorAll('.bar').forEach(el => {
+    el.addEventListener('mousemove', (e) => {
+      const lab = el.getAttribute('data-label'), sname = el.getAttribute('data-series'), val = +el.getAttribute('data-value');
+      showTip(e, `<strong>${lab}</strong><br>${sname}: ${valueFmt(val)}`);
+    });
+    el.addEventListener('mouseleave', hideTip);
+  });
+  const legend = document.createElement('div');
+  legend.className = 'legend';
+  legend.innerHTML = series.map(s => `<span class="item"><span class="swatch" style="background:${s.color}"></span>${s.name}</span>`).join('');
+  container.appendChild(legend);
+}
+
+// ---------- Chart: stacked bar ----------
+function mountStackedBar(container, {labels, series, height=240, valueFmt=(v)=>fmt(v)}) {
+  const W = 660, H = height, padL = 54, padR = 10, padT = 16, padB = 34;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const n = labels.length;
+  const bandW = plotW / n;
+  const barW = Math.max(10, Math.min(34, bandW * 0.6));
+  const totals = labels.map((_, i) => series.reduce((a,s)=>a+(s.values[i]||0),0));
+  const max = Math.max(1, ...totals) * 1.15;
+  const yTicks = 4;
+  let gridSvg = '';
+  for (let i=0;i<=yTicks;i++) {
+    const y = padT + plotH - (plotH * i/yTicks);
+    const val = max * i/yTicks;
+    gridSvg += `<line class="grid-line" x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}"/>`;
+    gridSvg += `<text class="axis-label" x="${padL-6}" y="${y+3}" text-anchor="end">${fmt(val)}</text>`;
+  }
+  let bars = '';
+  labels.forEach((lab, i) => {
+    const x = padL + bandW*i + (bandW-barW)/2;
+    let cursorY = padT + plotH;
+    series.forEach((s) => {
+      const v = s.values[i] || 0;
+      if (v <= 0) return;
+      const segH = plotH * (v/max);
+      const y = cursorY - segH;
+      bars += `<rect class="bar" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(segH-1,1).toFixed(1)}" fill="${s.color}"
+        data-label="${lab}" data-series="${s.name}" data-value="${v}"/>`;
+      cursorY = y - 1;
+    });
+    bars += `<text class="axis-label" x="${(x+barW/2).toFixed(1)}" y="${H-10}" text-anchor="middle">${lab}</text>`;
+  });
+  const svg = `<svg class="chart" viewBox="0 0 ${W} ${H}">
+    ${gridSvg}
+    <line class="axis-line" x1="${padL}" x2="${padL}" y1="${padT}" y2="${padT+plotH}"/>
+    <line class="axis-line" x1="${padL}" x2="${W-padR}" y1="${padT+plotH}" y2="${padT+plotH}"/>
+    ${bars}
+  </svg>`;
+  container.innerHTML = svg;
+  container.querySelectorAll('.bar').forEach(el => {
+    el.addEventListener('mousemove', (e) => {
+      const lab = el.getAttribute('data-label'), sname = el.getAttribute('data-series'), val = +el.getAttribute('data-value');
+      showTip(e, `<strong>${lab}</strong><br>${sname}: ${valueFmt(val)}`);
+    });
+    el.addEventListener('mouseleave', hideTip);
+  });
+  const legend = document.createElement('div');
+  legend.className = 'legend';
+  legend.innerHTML = series.map(s => `<span class="item"><span class="swatch" style="background:${s.color}"></span>${s.name}</span>`).join('');
+  container.appendChild(legend);
+}
+
+// ---------- Chart: line ----------
+function mountLine(container, {labels, values, color='var(--series-1)', height=220, valueFmt=(v)=>fmt(v)}) {
+  const W = 640, H = height, padL = 50, padR = 14, padT = 16, padB = 30;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const max = Math.max(1, ...values) * 1.2;
+  const n = labels.length;
+  const stepX = n > 1 ? plotW/(n-1) : 0;
+  const pts = values.map((v,i) => [padL + stepX*i, padT + plotH - plotH*(v/max)]);
+  const yTicks = 4;
+  let gridSvg = '';
+  for (let i=0;i<=yTicks;i++) {
+    const y = padT + plotH - (plotH * i/yTicks);
+    const val = max * i/yTicks;
+    gridSvg += `<line class="grid-line" x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}"/>`;
+    gridSvg += `<text class="axis-label" x="${padL-6}" y="${y+3}" text-anchor="end">${fmt(val)}</text>`;
+  }
+  const linePath = pts.map((p,i)=> (i===0?'M':'L')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const areaPath = linePath + ` L${pts[pts.length-1][0].toFixed(1)},${padT+plotH} L${pts[0][0].toFixed(1)},${padT+plotH} Z`;
+  let dots = '', labelsSvg = '';
+  pts.forEach((p,i) => {
+    dots += `<circle class="dot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="${color}" data-label="${labels[i]}" data-value="${values[i]}"/>`;
+    labelsSvg += `<text class="axis-label" x="${p[0].toFixed(1)}" y="${H-8}" text-anchor="middle">${labels[i]}</text>`;
+  });
+  const svg = `<svg class="chart" viewBox="0 0 ${W} ${H}">
+    ${gridSvg}
+    <line class="axis-line" x1="${padL}" x2="${padL}" y1="${padT}" y2="${padT+plotH}"/>
+    <line class="axis-line" x1="${padL}" x2="${W-padR}" y1="${padT+plotH}" y2="${padT+plotH}"/>
+    <path class="area-path" d="${areaPath}" fill="${color}"/>
+    <path class="line-path" d="${linePath}" stroke="${color}"/>
+    ${dots}
+    ${labelsSvg}
+  </svg>`;
+  container.innerHTML = svg;
+  container.querySelectorAll('.dot').forEach(el => {
+    el.addEventListener('mousemove', (e) => {
+      const lab = el.getAttribute('data-label'), val = +el.getAttribute('data-value');
+      showTip(e, `<strong>${lab}</strong><br>${valueFmt(val)}`);
+    });
+    el.addEventListener('mouseenter', () => el.setAttribute('r', 6));
+    el.addEventListener('mouseleave', () => { el.setAttribute('r', 4); hideTip(); });
+  });
+}
+
+// ================= FINANCIAL TAB =================
+let fdTable, oiTable; // hoisted so the global Save/Open bar can reach them
+function renderFinancial() {
+  const F = DATA.finance;
+  const d = F.derived;
+  const el = document.getElementById('panel-financial');
+
+  el.innerHTML = `
+    <div class="stat-row">
+      <div class="stat-tile"><div class="label">Monthly Income</div><div class="value" id="stat-income">${fmt(11000)}</div><div class="sub">from Financial Income Sources below</div></div>
+      <div class="stat-tile"><div class="label">LKR Credit Outstanding</div><div class="value" id="stat-lkr-outstanding">LKR ${fmt(d.lkr_cards_outstanding)}</div><div class="sub" id="stat-lkr-limit">of LKR ${fmt(d.lkr_cards_limit)} limit</div></div>
+      <div class="stat-tile"><div class="label">AED Credit Outstanding</div><div class="value" id="stat-aed-outstanding">AED ${fmt(d.aed_cards_outstanding)}</div><div class="sub" id="stat-aed-limit">of AED ${fmt(d.aed_cards_limit)} limit</div></div>
+      <div class="stat-tile"><div class="label">Family Loans Outstanding</div><div class="value" id="stat-family-loans">LKR ${fmt(d.family_loans_outstanding_lkr)}</div><div class="sub">Ammi + BABA appachchi, editable below</div></div>
+      <div class="stat-tile"><div class="label">Total Savings</div><div class="value">LKR ${fmt(F.savings_total_lkr)}</div><div class="sub">across all bank accounts</div></div>
+      <div class="stat-tile"><div class="label">Fixed Deposits</div><div class="value" id="stat-fd-amount">LKR ${fmt(F.fd_totals.amount)}</div><div class="sub" id="stat-fd-maturity">→ LKR ${fmt(F.fd_totals.maturity)} at maturity</div></div>
+    </div>
+
+    <section class="card">
+      <div class="liab-toolbar">
+        <button class="tbtn" id="liabAddRow">+ Row</button>
+        <button class="tbtn" id="liabAddCol">+ Column</button>
+        <button class="tbtn" id="liabUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button class="tbtn" id="liabRedo" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+      </div>
+      <div id="liabAddColForm" class="liab-addcol-form" style="display:none">
+        <input type="text" id="liabNewColName" placeholder="Column name (e.g. Due Date)">
+        <select id="liabNewColType"><option value="text">Text</option><option value="number">Number</option></select>
+        <button class="tbtn primary" id="liabAddColConfirm">Add</button>
+        <button class="tbtn" id="liabAddColCancel">Cancel</button>
+      </div>
+      <div id="liab-table-wrap"></div>
+      <p class="note"><strong>Available</strong> is calculated automatically as Limit − Outstanding (like the original sheet) — it isn't a field you edit directly. Every other cell updates live as you type. <strong>Undo/Redo</strong> (or Ctrl+Z / Ctrl+Shift+Z) step back through edits, row/column changes, and loads. Use the <strong>Save / Open</strong> buttons at the top of the page once to keep every table's edits together in one file.</p>
+    </section>
+
+    <section class="card">
+      <h2>Fixed Deposits</h2>
+      <p class="desc">Maturity Value and Earned Interest are calculated automatically from Amount and Rate (matching the sheet's own formula).</p>
+      ${editToolbarHtml('fd')}
+    </section>
+
+    <section class="card">
+      <h2>Other Income to Collect</h2>
+      <p class="desc">Enter each source in whichever currency it's actually in — AED or LKR — and leave the other column blank. The Total row sums each currency separately (no conversion between them).</p>
+      ${editToolbarHtml('oi')}
+    </section>
+
+    <section class="card">
+      <h2>Financial Income Sources</h2>
+      <p class="desc">Income on the left, where it's allocated on the right — one table, totals lined up side by side like a spreadsheet.</p>
+      <div class="liab-toolbar">
+        <button class="tbtn" id="fiAddIncomeRow">+ Income Row</button>
+        <button class="tbtn" id="fiAddExpenseRow">+ Expense Row</button>
+        <button class="tbtn" id="fiUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button class="tbtn" id="fiRedo" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+      </div>
+      <div id="fi-table-wrap"></div>
+    </section>
+  `;
+
+  initLiabilities(F);
+
+  // ---- Fixed Deposits: editable, Maturity Value & Earned Interest computed from Amount + Rate ----
+  const fdRate = v => typeof v === 'number' && !isNaN(v) ? v : null;
+  fdTable = createSimpleTable({
+    id: 'fd',
+    rowNoun: 'deposit',
+    showTotals: false,
+    columns: [
+      {key:'bank', label:'Bank', type:'text'},
+      {key:'amount', label:'Amount', type:'number', prefix:'LKR '},
+      {key:'rate', label:'Rate (%)', type:'number', decimals:2, suffix:'%', noTotal:true},
+      {key:'term', label:'Term', type:'text'},
+      {key:'maturity_date', label:'Maturity Date', type:'text'},
+      {key:'maturity_value', label:'Maturity Value', type:'computed', prefix:'LKR '},
+      {key:'earned_interest', label:'Earned Interest', type:'computed', prefix:'LKR '},
+    ],
+    rows: F.fixed_deposits.map(fd => ({
+      bank: fd.bank,
+      amount: fd.amount,
+      rate: fd.interest_rate_aer != null ? Math.round(fd.interest_rate_aer * 10000) / 100 : null,
+      term: fd.term,
+      maturity_date: fd.maturity_date,
+    })),
+    compute: {
+      maturity_value: (row) => {
+        const amt = fdRate(row.amount), rate = fdRate(row.rate);
+        if (amt === null || rate === null) return null;
+        return amt + (amt * (rate / 100)) / 12;
+      },
+      earned_interest: (row) => {
+        const amt = fdRate(row.amount), rate = fdRate(row.rate);
+        if (amt === null || rate === null) return null;
+        return ((amt * (rate / 100)) / 12) * 0.9;
+      },
+    },
+    onChange: (state) => {
+      const totalAmount = state.rows.reduce((a,r) => a + (fdRate(r.amount) || 0), 0);
+      const totalMaturity = state.rows.reduce((a,r) => {
+        const amt = fdRate(r.amount), rate = fdRate(r.rate);
+        return a + ((amt !== null && rate !== null) ? amt + (amt * (rate/100))/12 : 0);
+      }, 0);
+      const set = (elId, html) => { const e = document.getElementById(elId); if (e) e.innerHTML = html; };
+      set('stat-fd-amount', 'LKR ' + fmt(totalAmount));
+      set('stat-fd-maturity', '→ LKR ' + fmt(totalMaturity) + ' at maturity');
+    },
+  });
+  fdTable.init();
+
+  // ---- Other Income to Collect: editable, AED entries auto-convert to LKR ----
+  oiTable = createSimpleTable({
+    id: 'oi',
+    rowNoun: 'source',
+    showTotals: true,
+    totalsLabel: 'Total',
+    columns: [
+      {key:'source', label:'Source', type:'text'},
+      {key:'amount_aed', label:'Amount (AED)', type:'number', prefix:'AED '},
+      {key:'amount_lkr', label:'Amount (LKR)', type:'number', prefix:'LKR '},
+    ],
+    rows: F.other_income_to_collect.map(x => ({source: x.source, amount_aed: null, amount_lkr: (x.total ?? x.monthly ?? null)})),
+  });
+  oiTable.init();
+
+  // ---- Financial Income Sources: one combined table, Income + Allocated To in parallel ----
+  initFinancialIncome();
+}
+
+// ================= FINANCIAL INCOME SOURCES: one table, two parallel sides =================
+// income and expenses are independent lists that just render in the same rows, spreadsheet-style —
+// one shared undo/redo stack, one visual table, totals for each side sit in the same footer row.
+let fiState = null; // {income:[{source,amount}], expenses:[{source,amount}]}
+let fiUndoStack = [], fiRedoStack = [], fiPreEditSnapshot = null;
+const cloneFi = () => JSON.parse(JSON.stringify(fiState));
+
+function fiTotal(rows) {
+  return rows.reduce((a,r) => a + (typeof r.amount === 'number' && !isNaN(r.amount) ? r.amount : 0), 0);
+}
+
+function fiPushUndo(snap) {
+  fiUndoStack.push(snap);
+  if (fiUndoStack.length > 50) fiUndoStack.shift();
+  fiRedoStack = [];
+  updateUndoRedoButtons('fi', fiUndoStack, fiRedoStack);
+}
+function fiDoUndo() {
+  if (!fiUndoStack.length) return;
+  fiRedoStack.push(cloneFi());
+  fiState = fiUndoStack.pop();
+  renderFiTable();
+  updateUndoRedoButtons('fi', fiUndoStack, fiRedoStack);
+  markDirty('fi');
+}
+function fiDoRedo() {
+  if (!fiRedoStack.length) return;
+  fiUndoStack.push(cloneFi());
+  fiState = fiRedoStack.pop();
+  renderFiTable();
+  updateUndoRedoButtons('fi', fiUndoStack, fiRedoStack);
+  markDirty('fi');
+}
+
+function fiSetState(newState) {
+  if (!newState || !Array.isArray(newState.income) || !Array.isArray(newState.expenses)) return;
+  fiState = newState;
+  fiUndoStack = [];
+  fiRedoStack = [];
+  renderFiTable();
+  updateUndoRedoButtons('fi', fiUndoStack, fiRedoStack);
+}
+
+function initFinancialIncome() {
+  if (!fiState) {
+    fiState = {
+      income: [
+        {source: 'my salary', amount: 6500},
+        {source: 'baba salry', amount: 4500},
+      ],
+      expenses: [
+        {source: 'rent', amount: 3000},
+        {source: 'int', amount: 100},
+        {source: 'Parents', amount: 600},
+        {source: 'Food', amount: 800},
+        {source: 'car', amount: 1500},
+        {source: 'saving', amount: 5000},
+      ],
+    };
+  }
+  renderFiTable();
+  updateUndoRedoButtons('fi', fiUndoStack, fiRedoStack);
+  document.getElementById('fiAddIncomeRow').onclick = () => {
+    fiPushUndo(cloneFi());
+    fiState.income.push({source: null, amount: null});
+    renderFiTable();
+    markDirty('fi');
+  };
+  document.getElementById('fiAddExpenseRow').onclick = () => {
+    fiPushUndo(cloneFi());
+    fiState.expenses.push({source: null, amount: null});
+    renderFiTable();
+    markDirty('fi');
+  };
+  document.getElementById('fiUndo').onclick = fiDoUndo;
+  document.getElementById('fiRedo').onclick = fiDoRedo;
+}
+
+function renderFiTable() {
+  const wrap = document.getElementById('fi-table-wrap');
+  if (!wrap) return;
+  const n = Math.max(fiState.income.length, fiState.expenses.length);
+  const rowsHtml = [];
+  for (let i = 0; i < n; i++) {
+    const inc = fiState.income[i];
+    const exp = fiState.expenses[i];
+    rowsHtml.push(`<tr>
+      <td>${inc ? `<input type="text" data-side="income" data-row="${i}" data-col="source" value="${inc.source==null?'':escapeHtml(inc.source)}">` : ''}</td>
+      <td class="num">${inc ? `<input type="number" step="any" data-side="income" data-row="${i}" data-col="amount" value="${inc.amount==null?'':escapeHtml(inc.amount)}">` : ''}</td>
+      <td>${inc ? `<span class="row-remove" data-side="income" data-row="${i}" title="Remove row">×</span>` : ''}</td>
+      <td>${exp ? `<input type="text" data-side="expenses" data-row="${i}" data-col="source" value="${exp.source==null?'':escapeHtml(exp.source)}">` : ''}</td>
+      <td class="num">${exp ? `<input type="number" step="any" data-side="expenses" data-row="${i}" data-col="amount" value="${exp.amount==null?'':escapeHtml(exp.amount)}">` : ''}</td>
+      <td>${exp ? `<span class="row-remove" data-side="expenses" data-row="${i}" title="Remove row">×</span>` : ''}</td>
+    </tr>`);
+  }
+  const incTotal = fiTotal(fiState.income);
+  const expTotal = fiTotal(fiState.expenses);
+  wrap.innerHTML = `<div style="overflow-x:auto"><table class="tabular-nums editable">
+    <thead>
+      <tr><th colspan="3">Income</th><th colspan="3">Allocated To</th></tr>
+      <tr><th>Source</th><th class="num">Amount</th><th></th><th>Source</th><th class="num">Amount</th><th></th></tr>
+    </thead>
+    <tbody>${rowsHtml.join('')}</tbody>
+    <tfoot><tr class="total-row"><td>Total</td><td class="num" data-fi-total="income">${fmt(incTotal)}</td><td></td><td>Total</td><td class="num" data-fi-total="expenses">${fmt(expTotal)}</td><td></td></tr></tfoot>
+  </table></div>`;
+
+  wrap.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('focus', () => {
+      fiPreEditSnapshot = cloneFi();
+      activeEditableTable = {undo: fiDoUndo, redo: fiDoRedo};
+    });
+    inp.addEventListener('input', (e) => {
+      const side = e.target.dataset.side, ri = +e.target.dataset.row, col = e.target.dataset.col;
+      let v = e.target.value;
+      if (col === 'amount') v = v === '' ? null : parseFloat(v);
+      fiState[side][ri][col] = v;
+      const incT = fiTotal(fiState.income), expT = fiTotal(fiState.expenses);
+      const incCell = wrap.querySelector('[data-fi-total="income"]');
+      const expCell = wrap.querySelector('[data-fi-total="expenses"]');
+      if (incCell) incCell.textContent = fmt(incT);
+      if (expCell) expCell.textContent = fmt(expT);
+      if (side === 'income') {
+        const statEl = document.getElementById('stat-income');
+        if (statEl) statEl.innerHTML = fmt(incT);
+      }
+    });
+    inp.addEventListener('change', () => {
+      if (fiPreEditSnapshot && JSON.stringify(fiPreEditSnapshot) !== JSON.stringify(fiState)) {
+        fiPushUndo(fiPreEditSnapshot);
+        markDirty('fi');
+      }
+      fiPreEditSnapshot = null;
+    });
+  });
+  wrap.querySelectorAll('.row-remove').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      fiPushUndo(cloneFi());
+      const side = e.target.dataset.side, ri = +e.target.dataset.row;
+      fiState[side].splice(ri, 1);
+      renderFiTable();
+      markDirty('fi');
+      if (side === 'income') {
+        const statEl = document.getElementById('stat-income');
+        if (statEl) statEl.innerHTML = fmt(fiTotal(fiState.income));
+      }
+    });
+  });
+}
+
+// ================= LIABILITIES: editable table =================
+const LKR_DEST = ['Sampath Credit (LKR)','HNB Credit (LKR)','BOC Credit (LKR)','NDB Credit (LKR)'];
+const AED_DEST = ['ADCB Credit 1 (AED)','ADCB Credit 2 (AED)','EIB Credit (AED)','Mashreq Credit (AED)','Tabby (AED)'];
+let liabState = null; // {columns:[{key,label,type,custom}], rows:[{...}]}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function buildInitialLiabState(F) {
+  const rows = F.liabilities.map(x => {
+    const isLkr = LKR_DEST.includes(x.destination);
+    const isAed = AED_DEST.includes(x.destination);
+    return {
+      destination: x.destination,
+      credit_limit_lkr: isLkr ? (x.credit_limit ?? null) : null,
+      credit_limit_aed: isAed ? (x.credit_limit ?? null) : null,
+      outstanding_lkr: (isLkr || (!isAed && x.outstanding_lkr)) ? (x.outstanding_lkr ?? null) : null,
+      outstanding_aed: isAed ? (x.outstanding_aed ?? null) : null,
+    };
+  });
+  return {
+    columns: [
+      {key:'destination', label:'Destination', type:'text'},
+      {key:'credit_limit_lkr', label:'Limit (LKR)', type:'number'},
+      {key:'credit_limit_aed', label:'Limit (AED)', type:'number'},
+      {key:'outstanding_lkr', label:'Outstanding (LKR)', type:'number'},
+      {key:'outstanding_aed', label:'Outstanding (AED)', type:'number'},
+      {key:'available_lkr', label:'Available (LKR)', type:'computed', currency:'lkr'},
+      {key:'available_aed', label:'Available (AED)', type:'computed', currency:'aed'},
+    ],
+    rows,
+  };
+}
+
+// ---- computed fields ----
+function computeAvailable(row, curr) {
+  const num = v => (typeof v === 'number' && !isNaN(v)) ? v : null;
+  const limit = num(row['credit_limit_' + curr]);
+  if (limit === null) return null; // no limit entered -> nothing to compute
+  const out = num(row['outstanding_' + curr]) || 0;
+  return limit - out;
+}
+function updateComputedCells() {
+  const wrap = document.getElementById('liab-table-wrap');
+  if (!wrap) return;
+  liabState.rows.forEach((row, ri) => {
+    ['lkr','aed'].forEach(curr => {
+      const cell = wrap.querySelector(`[data-computed-row="${ri}"][data-computed-col="available_${curr}"]`);
+      if (!cell) return;
+      const v = computeAvailable(row, curr);
+      cell.textContent = v === null ? '—' : fmt(v);
+    });
+  });
+  liabState.columns.forEach((c, ci) => {
+    if (ci === 0 || c.type === 'text') return;
+    const cell = wrap.querySelector(`[data-liab-total-col="${c.key}"]`);
+    if (!cell) return;
+    const sum = liabState.rows.reduce((a, row) => {
+      const v = c.type === 'computed' ? computeAvailable(row, c.currency) : row[c.key];
+      return a + (typeof v === 'number' && !isNaN(v) ? v : 0);
+    }, 0);
+    cell.textContent = fmt(sum);
+  });
+}
+
+// ---- shared editable-table plumbing (undo/redo, dirty status, Ctrl+Z) ----
+let activeEditableTable = null; // {undo(), redo()} of whichever table was last focused
+let dirtyTables = new Set();
+function updateUndoRedoButtons(id, undoStack, redoStack) {
+  const u = document.getElementById(id + 'Undo'), r = document.getElementById(id + 'Redo');
+  if (u) u.disabled = undoStack.length === 0;
+  if (r) r.disabled = redoStack.length === 0;
+}
+function markDirty(id) {
+  dirtyTables.add(id);
+  updateDataBarStatus();
+  scheduleCloudSave(); // auto-syncs to the cloud database a moment after you stop editing
+}
+function markClean(id) {
+  dirtyTables.delete(id);
+  updateDataBarStatus();
+}
+function updateDataBarStatus() {
+  const s = document.getElementById('dataBarStatus');
+  if (!s) return;
+  const dirty = dirtyTables.size > 0;
+  const cs = typeof cloudSyncState !== 'undefined' ? cloudSyncState : 'idle';
+  let text, cls;
+  if (cs === 'loading') {
+    text = '☁ Loading your data from the cloud…';
+    cls = 'data-bar-status';
+  } else if (cs === 'syncing') {
+    text = '☁ Saving to the cloud…';
+    cls = 'data-bar-status dirty';
+  } else if (cs === 'error') {
+    text = `⚠ Couldn't reach the cloud database (${cloudLastError || 'network error'}) — your edits are safe on this device; click "Sync now" to retry`;
+    cls = 'data-bar-status dirty';
+  } else if (dirty) {
+    text = '● Unsaved changes — syncing to the cloud shortly…';
+    cls = 'data-bar-status dirty';
+  } else {
+    text = '☁ Synced — all changes save automatically to your database';
+    cls = 'data-bar-status connected';
+  }
+  s.textContent = text;
+  s.className = cls;
+}
+document.addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (!mod || e.key.toLowerCase() !== 'z' || !activeEditableTable) return;
+  e.preventDefault();
+  if (e.shiftKey) activeEditableTable.redo();
+  else activeEditableTable.undo();
+});
+window.addEventListener('beforeunload', (e) => {
+  if (dirtyTables.size > 0) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// ---- Liabilities undo/redo ----
+let liabUndoStack = [], liabRedoStack = [], liabPreEditSnapshot = null;
+const cloneLiab = () => JSON.parse(JSON.stringify(liabState));
+function liabPushUndo(snap) {
+  liabUndoStack.push(snap);
+  if (liabUndoStack.length > 50) liabUndoStack.shift();
+  liabRedoStack = [];
+  updateUndoRedoButtons('liab', liabUndoStack, liabRedoStack);
+}
+function liabDoUndo() {
+  if (!liabUndoStack.length) return;
+  liabRedoStack.push(cloneLiab());
+  liabState = liabUndoStack.pop();
+  renderLiabTable();
+  recalcLiabDerived();
+  updateUndoRedoButtons('liab', liabUndoStack, liabRedoStack);
+  markDirty('liab');
+}
+function liabDoRedo() {
+  if (!liabRedoStack.length) return;
+  liabUndoStack.push(cloneLiab());
+  liabState = liabRedoStack.pop();
+  renderLiabTable();
+  recalcLiabDerived();
+  updateUndoRedoButtons('liab', liabUndoStack, liabRedoStack);
+  markDirty('liab');
+}
+
+function initLiabilities(F) {
+  if (!liabState) liabState = buildInitialLiabState(F);
+  renderLiabTable();
+  recalcLiabDerived();
+  updateUndoRedoButtons('liab', liabUndoStack, liabRedoStack);
+
+  document.getElementById('liabAddRow').onclick = () => {
+    liabPushUndo(cloneLiab());
+    const blank = {};
+    liabState.columns.forEach(c => { if (c.type !== 'computed') blank[c.key] = c.key === 'destination' ? 'New destination' : null; });
+    liabState.rows.push(blank);
+    renderLiabTable();
+    recalcLiabDerived();
+    markDirty('liab');
+  };
+
+  document.getElementById('liabAddCol').onclick = () => {
+    document.getElementById('liabAddColForm').style.display = 'flex';
+    document.getElementById('liabNewColName').focus();
+  };
+  document.getElementById('liabAddColCancel').onclick = () => {
+    document.getElementById('liabAddColForm').style.display = 'none';
+    document.getElementById('liabNewColName').value = '';
+  };
+  document.getElementById('liabAddColConfirm').onclick = () => {
+    const name = document.getElementById('liabNewColName').value.trim();
+    if (!name) return;
+    liabPushUndo(cloneLiab());
+    const type = document.getElementById('liabNewColType').value;
+    const key = 'custom_' + name.toLowerCase().replace(/[^a-z0-9]+/g,'_') + '_' + Date.now();
+    liabState.columns.push({key, label: name, type, custom: true});
+    liabState.rows.forEach(r => r[key] = null);
+    document.getElementById('liabAddColForm').style.display = 'none';
+    document.getElementById('liabNewColName').value = '';
+    renderLiabTable();
+    markDirty('liab');
+  };
+
+  document.getElementById('liabUndo').onclick = liabDoUndo;
+  document.getElementById('liabRedo').onclick = liabDoRedo;
+}
+
+// used by the global Open/Save bar to restore this table from a combined save file
+function liabSetState(newState) {
+  if (!newState || !Array.isArray(newState.columns) || !Array.isArray(newState.rows)) return;
+  liabState = newState;
+  liabUndoStack = [];
+  liabRedoStack = [];
+  renderLiabTable();
+  recalcLiabDerived();
+  updateUndoRedoButtons('liab', liabUndoStack, liabRedoStack);
+}
+
+function renderLiabTable() {
+  const wrap = document.getElementById('liab-table-wrap');
+  const cols = liabState.columns;
+  const thead = '<thead><tr>' + cols.map(c =>
+    `<th class="${c.type!=='text'?'num':''}">${escapeHtml(c.label)}${c.custom ? ` <span class="col-remove" data-col="${c.key}" title="Remove column">×</span>` : ''}</th>`
+  ).join('') + '<th></th></tr></thead>';
+
+  const tbody = '<tbody>' + liabState.rows.map((row, ri) => {
+    const cells = cols.map(c => {
+      if (c.type === 'computed') {
+        const v = computeAvailable(row, c.currency);
+        return `<td class="num computed" data-computed-row="${ri}" data-computed-col="${c.key}">${v===null?'—':fmt(v)}</td>`;
+      }
+      const type = c.type === 'number' ? 'number' : 'text';
+      const val = row[c.key];
+      return `<td class="${c.type==='number'?'num':''}"><input type="${type}" ${type==='number'?'step="any"':''} data-row="${ri}" data-col="${c.key}" value="${val===null||val===undefined?'':escapeHtml(val)}"></td>`;
+    }).join('');
+    return `<tr>${cells}<td><span class="row-remove" data-row="${ri}" title="Remove row">×</span></td></tr>`;
+  }).join('') + '</tbody>';
+
+  const totalCells = cols.map((c, ci) => {
+    if (ci === 0) return '<td>Total</td>';
+    if (c.type === 'text') return '<td></td>';
+    const sum = liabState.rows.reduce((a, row) => {
+      const v = c.type === 'computed' ? computeAvailable(row, c.currency) : row[c.key];
+      return a + (typeof v === 'number' && !isNaN(v) ? v : 0);
+    }, 0);
+    return `<td class="num" data-liab-total-col="${c.key}">${fmt(sum)}</td>`;
+  }).join('');
+  const tfoot = `<tfoot><tr class="total-row">${totalCells}<td></td></tr></tfoot>`;
+
+  wrap.innerHTML = `<div style="overflow-x:auto"><table class="tabular-nums editable">${thead}${tbody}${tfoot}</table></div>`;
+
+  wrap.querySelectorAll('input').forEach(inp => {
+    // capture the pre-edit state once, when the field gains focus
+    inp.addEventListener('focus', () => {
+      liabPreEditSnapshot = cloneLiab();
+      activeEditableTable = {undo: liabDoUndo, redo: liabDoRedo};
+    });
+    // live: update data + recalc on every keystroke, without losing focus (no full re-render)
+    inp.addEventListener('input', (e) => {
+      const ri = +e.target.dataset.row, key = e.target.dataset.col;
+      const col = cols.find(c => c.key === key);
+      let v = e.target.value;
+      if (col.type === 'number') v = v === '' ? null : parseFloat(v);
+      liabState.rows[ri][key] = v;
+      updateComputedCells();
+      recalcLiabDerived();
+    });
+    // commit: once the field is left, record one undo step for this edit
+    inp.addEventListener('change', () => {
+      if (liabPreEditSnapshot && JSON.stringify(liabPreEditSnapshot) !== JSON.stringify(liabState)) {
+        liabPushUndo(liabPreEditSnapshot);
+        markDirty('liab');
+      }
+      liabPreEditSnapshot = null;
+    });
+  });
+  wrap.querySelectorAll('.row-remove').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      liabPushUndo(cloneLiab());
+      const ri = +e.target.dataset.row;
+      liabState.rows.splice(ri, 1);
+      renderLiabTable();
+      recalcLiabDerived();
+      markDirty('liab');
+    });
+  });
+  wrap.querySelectorAll('.col-remove').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      liabPushUndo(cloneLiab());
+      const key = e.target.dataset.col;
+      liabState.columns = liabState.columns.filter(c => c.key !== key);
+      liabState.rows.forEach(r => delete r[key]);
+      renderLiabTable();
+      markDirty('liab');
+    });
+  });
+}
+
+function recalcLiabDerived() {
+  const rows = liabState.rows;
+  const num = v => (typeof v === 'number' && !isNaN(v)) ? v : 0;
+  const named = rows.filter(r => r.destination);
+
+  const lkrCardRows = named.filter(r => num(r.credit_limit_lkr) > 0);
+  const aedCardRows = named.filter(r => num(r.credit_limit_aed) > 0);
+  // "loan" rows: have an LKR outstanding balance but no credit limit in either currency (e.g. family loans)
+  const loanRows = named.filter(r => !(num(r.credit_limit_lkr) > 0) && !(num(r.credit_limit_aed) > 0));
+
+  const lkrOutstanding = lkrCardRows.reduce((a,r)=>a+num(r.outstanding_lkr),0);
+  const lkrLimit = lkrCardRows.reduce((a,r)=>a+num(r.credit_limit_lkr),0);
+  const aedOutstanding = aedCardRows.reduce((a,r)=>a+num(r.outstanding_aed),0);
+  const aedLimit = aedCardRows.reduce((a,r)=>a+num(r.credit_limit_aed),0);
+  const loansOutstanding = loanRows.reduce((a,r)=>a+num(r.outstanding_lkr),0);
+
+  const set = (id, html) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
+  set('stat-lkr-outstanding', 'LKR ' + fmt(lkrOutstanding));
+  set('stat-lkr-limit', 'of LKR ' + fmt(lkrLimit) + ' limit');
+  set('stat-aed-outstanding', 'AED ' + fmt(aedOutstanding));
+  set('stat-aed-limit', 'of AED ' + fmt(aedLimit) + ' limit');
+  set('stat-family-loans', 'LKR ' + fmt(loansOutstanding));
+}
+
+// ================= GENERIC EDITABLE TABLE (Fixed Deposits, Other Income, Financial Income) =================
+function editToolbarHtml(id) {
+  return `
+    <div class="liab-toolbar">
+      <button class="tbtn" id="${id}AddRow">+ Row</button>
+      <button class="tbtn" id="${id}AddCol">+ Column</button>
+      <button class="tbtn" id="${id}Undo" title="Undo (Ctrl+Z)">↶ Undo</button>
+      <button class="tbtn" id="${id}Redo" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+    </div>
+    <div id="${id}AddColForm" class="liab-addcol-form" style="display:none">
+      <input type="text" id="${id}NewColName" placeholder="Column name">
+      <select id="${id}NewColType"><option value="text">Text</option><option value="number">Number</option></select>
+      <button class="tbtn primary" id="${id}AddColConfirm">Add</button>
+      <button class="tbtn" id="${id}AddColCancel">Cancel</button>
+    </div>
+    <div id="${id}-table-wrap"></div>`;
+}
+
+function createSimpleTable(opts) {
+  // opts: {id, columns, rows, compute:{key:fn}, showTotals, totalsLabel, rowNoun, onChange}
+  const id = opts.id;
+  const compute = opts.compute || {};
+  const showTotals = !!opts.showTotals;
+  const onChange = opts.onChange || (() => {});
+  let state = { columns: JSON.parse(JSON.stringify(opts.columns)), rows: JSON.parse(JSON.stringify(opts.rows)) };
+  let undoStack = [], redoStack = [], preEdit = null;
+
+  const $ = (suffix) => document.getElementById(id + suffix);
+  const clone = () => JSON.parse(JSON.stringify(state));
+  const num = v => (typeof v === 'number' && !isNaN(v)) ? v : null;
+
+  function computeVal(row, col) {
+    const fn = compute[col.key];
+    return fn ? fn(row) : null;
+  }
+  function fmtVal(col, v) {
+    if (v === null || v === undefined || v === '') return '—';
+    return (col.prefix || '') + fmt(v, {dp: col.decimals || 0}) + (col.suffix || '');
+  }
+
+  function render() {
+    const wrap = $('-table-wrap');
+    const cols = state.columns;
+    const thead = '<thead><tr>' + cols.map(c =>
+      `<th class="${c.type!=='text'?'num':''}">${escapeHtml(c.label)}${c.custom ? ` <span class="col-remove" data-col="${c.key}" title="Remove column">×</span>` : ''}</th>`
+    ).join('') + '<th></th></tr></thead>';
+
+    const tbody = '<tbody>' + state.rows.map((row, ri) => {
+      const cells = cols.map(c => {
+        if (c.type === 'computed') {
+          const v = computeVal(row, c);
+          return `<td class="num computed" data-computed-row="${ri}" data-computed-col="${c.key}">${fmtVal(c, v)}</td>`;
+        }
+        const type = c.type === 'number' ? 'number' : 'text';
+        const val = row[c.key];
+        return `<td class="${c.type==='number'?'num':''}"><input type="${type}" ${type==='number'?'step="any"':''} data-row="${ri}" data-col="${c.key}" value="${val===null||val===undefined?'':escapeHtml(val)}"></td>`;
+      }).join('');
+      return `<tr>${cells}<td><span class="row-remove" data-row="${ri}" title="Remove row">×</span></td></tr>`;
+    }).join('') + '</tbody>';
+
+    let tfoot = '';
+    if (showTotals) {
+      const totalCells = cols.map((c, ci) => {
+        if (ci === 0) return `<td>${opts.totalsLabel || 'Total'}</td>`;
+        if (c.type === 'text' || c.noTotal) return '<td></td>';
+        const sum = state.rows.reduce((a, row) => {
+          const v = c.type === 'computed' ? computeVal(row, c) : row[c.key];
+          return a + (typeof v === 'number' && !isNaN(v) ? v : 0);
+        }, 0);
+        return `<td class="num" data-total-col="${c.key}">${fmtVal(c, sum)}</td>`;
+      }).join('');
+      tfoot = `<tfoot><tr class="total-row">${totalCells}<td></td></tr></tfoot>`;
+    }
+
+    wrap.innerHTML = `<div style="overflow-x:auto"><table class="tabular-nums editable">${thead}${tbody}${tfoot}</table></div>`;
+
+    wrap.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('focus', () => {
+        preEdit = clone();
+        activeEditableTable = {undo: doUndo, redo: doRedo};
+      });
+      inp.addEventListener('input', (e) => {
+        const ri = +e.target.dataset.row, key = e.target.dataset.col;
+        const col = cols.find(c => c.key === key);
+        let v = e.target.value;
+        if (col.type === 'number') v = v === '' ? null : parseFloat(v);
+        state.rows[ri][key] = v;
+        updateComputedAndTotals();
+      });
+      inp.addEventListener('change', () => {
+        if (preEdit && JSON.stringify(preEdit) !== JSON.stringify(state)) {
+          pushUndo(preEdit);
+          markDirty(id);
+        }
+        preEdit = null;
+      });
+    });
+    wrap.querySelectorAll('.row-remove').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        pushUndo(clone());
+        state.rows.splice(+e.target.dataset.row, 1);
+        render();
+        updateComputedAndTotals();
+        markDirty(id);
+      });
+    });
+    wrap.querySelectorAll('.col-remove').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        pushUndo(clone());
+        const key = e.target.dataset.col;
+        state.columns = state.columns.filter(c => c.key !== key);
+        state.rows.forEach(r => delete r[key]);
+        render();
+        markDirty(id);
+      });
+    });
+  }
+
+  function updateComputedAndTotals() {
+    const wrap = $('-table-wrap');
+    if (!wrap) return;
+    state.rows.forEach((row, ri) => {
+      state.columns.forEach(c => {
+        if (c.type !== 'computed') return;
+        const cell = wrap.querySelector(`[data-computed-row="${ri}"][data-computed-col="${c.key}"]`);
+        if (cell) cell.textContent = fmtVal(c, computeVal(row, c));
+      });
+    });
+    if (showTotals) {
+      state.columns.forEach(c => {
+        if (c.type === 'text' || c.noTotal) return;
+        const cell = wrap.querySelector(`[data-total-col="${c.key}"]`);
+        if (!cell) return;
+        const sum = state.rows.reduce((a, row) => {
+          const v = c.type === 'computed' ? computeVal(row, c) : row[c.key];
+          return a + (typeof v === 'number' && !isNaN(v) ? v : 0);
+        }, 0);
+        cell.textContent = fmtVal(c, sum);
+      });
+    }
+    onChange(state, {computeVal, num});
+  }
+
+  function pushUndo(snap) {
+    undoStack.push(snap);
+    if (undoStack.length > 50) undoStack.shift();
+    redoStack = [];
+    updateUndoRedoButtons(id, undoStack, redoStack);
+  }
+  function doUndo() {
+    if (!undoStack.length) return;
+    redoStack.push(clone());
+    state = undoStack.pop();
+    render();
+    updateComputedAndTotals();
+    updateUndoRedoButtons(id, undoStack, redoStack);
+    markDirty(id);
+  }
+  function doRedo() {
+    if (!redoStack.length) return;
+    undoStack.push(clone());
+    state = redoStack.pop();
+    render();
+    updateComputedAndTotals();
+    updateUndoRedoButtons(id, undoStack, redoStack);
+    markDirty(id);
+  }
+
+  function init() {
+    render();
+    updateComputedAndTotals();
+    updateUndoRedoButtons(id, undoStack, redoStack);
+
+    $('AddRow').onclick = () => {
+      pushUndo(clone());
+      const blank = {};
+      state.columns.forEach(c => { if (c.type !== 'computed') blank[c.key] = c.key === state.columns[0].key ? ('New ' + (opts.rowNoun || 'row')) : null; });
+      state.rows.push(blank);
+      render();
+      updateComputedAndTotals();
+      markDirty(id);
+    };
+    $('AddCol').onclick = () => { $('AddColForm').style.display = 'flex'; $('NewColName').focus(); };
+    $('AddColCancel').onclick = () => { $('AddColForm').style.display = 'none'; $('NewColName').value = ''; };
+    $('AddColConfirm').onclick = () => {
+      const name = $('NewColName').value.trim();
+      if (!name) return;
+      pushUndo(clone());
+      const type = $('NewColType').value;
+      const key = 'custom_' + name.toLowerCase().replace(/[^a-z0-9]+/g,'_') + '_' + Date.now();
+      state.columns.push({key, label: name, type, custom: true});
+      state.rows.forEach(r => r[key] = null);
+      $('AddColForm').style.display = 'none';
+      $('NewColName').value = '';
+      render();
+      markDirty(id);
+    };
+    $('Undo').onclick = doUndo;
+    $('Redo').onclick = doRedo;
+  }
+
+  // used by the global Open/Save bar to restore this table from a combined save file
+  function setState(newState) {
+    if (!newState || !Array.isArray(newState.columns) || !Array.isArray(newState.rows)) return;
+    state = newState;
+    undoStack = [];
+    redoStack = [];
+    render();
+    updateComputedAndTotals();
+    updateUndoRedoButtons(id, undoStack, redoStack);
+  }
+
+  return { init, getState: () => state, setState };
+}
+
+// ================= GROCERY TAB =================
+function renderGrocery() {
+  const G = DATA.grocery;
+  const el = document.getElementById('panel-grocery');
+  const activeCats = Object.entries(G.category_totals).filter(([,v]) => v > 0);
+  const inactiveCats = Object.entries(G.category_totals).filter(([,v]) => v === 0).map(([k])=>k);
+
+  el.innerHTML = `
+    <div class="stat-row">
+      <div class="stat-tile"><div class="label">Total Spend Logged</div><div class="value">LKR ${fmt(G.grand_total)}</div><div class="sub">Jan – Jun 2025</div></div>
+      <div class="stat-tile"><div class="label">Items Tracked</div><div class="value">${G.item_count}</div><div class="sub">across ${Object.keys(G.category_totals).length} categories</div></div>
+      <div class="stat-tile"><div class="label">Top Category</div><div class="value">${activeCats.sort((a,b)=>b[1]-a[1])[0][0]}</div><div class="sub">LKR ${fmt(activeCats.sort((a,b)=>b[1]-a[1])[0][1])}</div></div>
+    </div>
+    <div class="note">Only <strong>${activeCats.map(c=>c[0]).join(' and ')}</strong> have amounts entered in the sheet. ${inactiveCats.join(', ')} are set up with item rows but no spend logged yet — shown at LKR 0.</div>
+
+    <div class="card-grid">
+      <section class="card">
+        <h2>Spend by Category</h2>
+        <p class="desc">Jan–Jun 2025 total, LKR.</p>
+        <div id="chart-cat"></div>
+      </section>
+      <section class="card">
+        <h2>Monthly Trend</h2>
+        <p class="desc">Total grocery spend per month, LKR.</p>
+        <div id="chart-month"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Top 12 Items by Spend</h2>
+      <table class="tabular-nums">
+        <thead><tr><th>Item</th><th>Category</th><th class="num">Total (LKR)</th></tr></thead>
+        <tbody id="top-items-body"></tbody>
+      </table>
+    </section>
+  `;
+
+  mountBar(document.getElementById('chart-cat'), {
+    labels: Object.keys(G.category_totals).map(c => c.length>10? c.slice(0,9)+'…':c),
+    values: Object.values(G.category_totals),
+    color: 'var(--series-1)',
+    valueFmt: (v)=>'LKR '+fmt(v),
+    height: 230
+  });
+
+  mountLine(document.getElementById('chart-month'), {
+    labels: G.months.map(m => m.replace(' 2025','')),
+    values: G.months.map(m => G.grand_monthly[m]),
+    color: 'var(--series-1)',
+    valueFmt: (v)=>'LKR '+fmt(v),
+    height: 230
+  });
+
+  document.getElementById('top-items-body').innerHTML = G.top_items.slice(0,12).map(it => `
+    <tr><td>${it.item}</td><td>${it.category}</td><td class="num">${fmt(it.total)}</td></tr>
+  `).join('');
+}
+
+// ================= HEALTH TAB =================
+function renderHealth() {
+  const W = DATA.weightloss;
+  const el = document.getElementById('panel-health');
+  const startW = W.start_weight_kg;
+  const m1 = W.targets[0], m2 = W.targets[1];
+  const toLose1 = startW - m1.weight_kg;
+  const toLose2 = startW - m2.weight_kg;
+
+  el.innerHTML = `
+    <div class="stat-row">
+      <div class="stat-tile"><div class="label">Start Weight</div><div class="value">${startW} kg</div><div class="sub">recorded starting point</div></div>
+      <div class="stat-tile"><div class="label">Milestone 1</div><div class="value">${m1.weight_kg} kg</div><div class="sub">−${toLose1} kg from start</div></div>
+      <div class="stat-tile"><div class="label">Milestone 2</div><div class="value">${m2.weight_kg} kg</div><div class="sub">−${toLose2} kg from start</div></div>
+      <div class="stat-tile"><div class="label">Tracking Window</div><div class="value" style="font-size:16px">${W.tracking_period}</div><div class="sub">${W.logged_entries} daily entries logged</div></div>
+    </div>
+    <div class="note">No daily weight, study, or meditation entries have been logged yet for the ${W.tracking_period} window — only the start weight and targets are filled in. Once you log daily numbers in the sheet and re-export, this chart can show real progress.</div>
+
+    <div class="card-grid">
+      <section class="card">
+        <h2>Study &amp; Meditation Targets</h2>
+        <div class="meter">
+          <div class="meter-head"><span>Study hours — Milestone 1</span><span>0 / ${m1.study_hrs} hrs</span></div>
+          <div class="track"><div class="fill" style="width:0%; background:var(--series-2)"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-head"><span>Study hours — Milestone 2</span><span>0 / ${m2.study_hrs} hrs</span></div>
+          <div class="track"><div class="fill" style="width:0%; background:var(--series-2)"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-head"><span>Meditation hours — Milestone 1</span><span>0 / ${m1.meditate_hrs} hrs</span></div>
+          <div class="track"><div class="fill" style="width:0%; background:var(--series-7)"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-head"><span>Meditation hours — Milestone 2</span><span>0 / ${m2.meditate_hrs} hrs</span></div>
+          <div class="track"><div class="fill" style="width:0%; background:var(--series-7)"></div></div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Weight Goal</h2>
+        <div class="meter">
+          <div class="meter-head"><span>Progress to Milestone 1 (${m1.weight_kg} kg)</span><span>0 / ${toLose1} kg</span></div>
+          <div class="track"><div class="fill" style="width:0%"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-head"><span>Progress to Milestone 2 (${m2.weight_kg} kg)</span><span>0 / ${toLose2} kg</span></div>
+          <div class="track"><div class="fill" style="width:0%"></div></div>
+        </div>
+        <p class="desc" style="margin-top:14px">Bars will fill in automatically once daily weigh-ins are logged in the sheet.</p>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Daily Routine Plan</h2>
+      <p class="desc">From the sheet's schedule block.</p>
+      <table>
+        <thead><tr><th>Start</th><th>End</th><th>Activity</th></tr></thead>
+        <tbody>
+          ${W.daily_routine.map(r => `<tr><td>${r.start}</td><td>${r.end || '—'}</td><td>${r.activity}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    </section>
+  `;
+}
+
+// ================= EXAMS TAB =================
+function renderExams() {
+  const E = DATA.exam;
+  const el = document.getElementById('panel-exams');
+  const statusBadge = (s) => {
+    if (!s) return '<span class="badge muted">Not started</span>';
+    return `<span class="badge good">${s}</span>`;
+  };
+  el.innerHTML = `
+    <div class="stat-row">
+      <div class="stat-tile"><div class="label">Goals Tracked</div><div class="value">${E.length}</div><div class="sub">3-year exam plan</div></div>
+      <div class="stat-tile"><div class="label">In Progress</div><div class="value">${E.filter(x=>x.status).length}</div><div class="sub">actively practicing</div></div>
+      <div class="stat-tile"><div class="label">Not Started</div><div class="value">${E.filter(x=>!x.status).length}</div><div class="sub">no activity logged</div></div>
+    </div>
+    <section class="card">
+      <h2>3-Year Exam Plan</h2>
+      <table>
+        <thead><tr><th>Exam</th><th>Type</th><th>Current Level</th><th>Status</th></tr></thead>
+        <tbody>
+          ${E.map(x => `<tr><td>${x.exam}</td><td>${x.type||'—'}</td><td>${x.current_status||'—'}</td><td>${statusBadge(x.status)}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    </section>
+  `;
+}
+
+// ================= TABS + INIT =================
+document.getElementById('tabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-tab]');
+  if (!btn) return;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b===btn));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-'+btn.dataset.tab));
+});
+
+const themeToggle = document.getElementById('themeToggle');
+themeToggle.addEventListener('click', () => {
+  const root = document.documentElement;
+  const isDark = root.getAttribute('data-theme') === 'dark';
+  root.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  themeToggle.textContent = isDark ? '🌙 Dark mode' : '☀️ Light mode';
+});
+
+renderFinancial();
+renderGrocery();
+renderHealth();
+renderExams();
+document.querySelectorAll('#tooltip').forEach(t => document.addEventListener('mousemove', () => {}));
+
+// ================= STATE GATHER / APPLY (shared by cloud sync + backup files) =================
+function gatherAllState() {
+  return {
+    kind: 'yohan-budget-dashboard-data',
+    liabilities: liabState,
+    fixedDeposits: fdTable ? fdTable.getState() : null,
+    otherIncome: oiTable ? oiTable.getState() : null,
+    financialIncome: fiState,
+  };
+}
+// older saved files used two separate tables (financialIncome = income-only rows,
+// financialExpenses = a separate table) — merge those onto the current combined
+// {income, expenses} shape so stale saves never break the table.
+function migrateFinancialIncomeState(data) {
+  if (data && data.financialIncome && Array.isArray(data.financialIncome.income) && Array.isArray(data.financialIncome.expenses)) {
+    return data.financialIncome; // already the current shape
+  }
+  const incomeRows = (data && data.financialIncome && Array.isArray(data.financialIncome.rows))
+    ? data.financialIncome.rows.map(r => ({source: r.source ?? null, amount: (r.amount ?? r.amount_aed ?? null)}))
+    : null;
+  const expenseRows = (data && data.financialExpenses && Array.isArray(data.financialExpenses.rows))
+    ? data.financialExpenses.rows.map(r => ({source: r.source ?? null, amount: (r.amount ?? null)}))
+    : null;
+  if (incomeRows || expenseRows) return { income: incomeRows || [], expenses: expenseRows || [] };
+  return null;
+}
+// older saved files used a different Other Income column shape (either separate Monthly/Total
+// AED+LKR columns, or an auto-converting AED→LKR pair) — always rebuild onto the current plain
+// independent Amount (AED) / Amount (LKR) columns so stale saves never break the table.
+function migrateOtherIncomeState(saved) {
+  if (!saved || !Array.isArray(saved.columns) || !Array.isArray(saved.rows)) return saved;
+  return {
+    columns: [
+      {key:'source', label:'Source', type:'text'},
+      {key:'amount_aed', label:'Amount (AED)', type:'number', prefix:'AED '},
+      {key:'amount_lkr', label:'Amount (LKR)', type:'number', prefix:'LKR '},
+    ],
+    rows: saved.rows.map(r => ({
+      source: r.source ?? null,
+      amount_aed: (r.amount_aed ?? r.total_aed ?? r.monthly_aed ?? null),
+      amount_lkr: (r.amount_lkr ?? r.total_lkr ?? r.monthly_lkr ?? null),
+    })),
+  };
+}
+
+function applyAllState(data) {
+  if (!data) return;
+  if (data.liabilities) liabSetState(data.liabilities);
+  if (data.fixedDeposits && fdTable) fdTable.setState(data.fixedDeposits);
+  if (data.otherIncome && oiTable) oiTable.setState(migrateOtherIncomeState(data.otherIncome));
+  const fiMigrated = migrateFinancialIncomeState(data);
+  if (fiMigrated) fiSetState(fiMigrated);
+  dirtyTables.clear();
+  updateDataBarStatus();
+}
+
+// ================= CLOUD DATABASE SYNC (Supabase) =================
+// This is the primary save/load path: on page load, pull the latest saved data from the
+// database; on every edit, push the change back a moment after you stop typing. No file,
+// no manual Save/Open needed day to day.
+const SUPABASE_URL = 'https://pdhhztcdxzqlwkvdysqr.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBkaGh6dGNkeHpxbHdrdmR5c3FyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY5NzA2NjMsImV4cCI6MjEwMjU0NjY2M30.pF7oQP--RnlazO9nRQB3gnhfxFI-8igrt66VPPTo7RA';
+const SB_ROW_URL = SUPABASE_URL + '/rest/v1/dashboard_data?id=eq.1';
+const SB_HEADERS = {
+  apikey: SUPABASE_ANON_KEY,
+  Authorization: 'Bearer ' + SUPABASE_ANON_KEY,
+  'Content-Type': 'application/json',
+};
+
+let cloudSyncState = 'idle'; // idle | loading | syncing | synced | error
+let cloudLastError = null;
+let cloudSyncTimer = null;
+
+function setCloudStatus(state, extra) {
+  cloudSyncState = state;
+  cloudLastError = extra || null;
+  updateDataBarStatus();
+}
+
+async function cloudLoad() {
+  setCloudStatus('loading');
+  try {
+    const res = await fetch(SB_ROW_URL + '&select=data', { headers: SB_HEADERS });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const rows = await res.json();
+    const row = rows[0];
+    if (row && row.data && Object.keys(row.data).length > 0) {
+      applyAllState(row.data);
+    }
+    setCloudStatus('synced');
+  } catch (err) {
+    setCloudStatus('error', err.message || 'network error');
+  }
+}
+
+async function cloudSaveNow() {
+  clearTimeout(cloudSyncTimer);
+  setCloudStatus('syncing');
+  try {
+    const body = JSON.stringify({ data: gatherAllState(), updated_at: new Date().toISOString() });
+    const res = await fetch(SB_ROW_URL, {
+      method: 'PATCH',
+      headers: { ...SB_HEADERS, Prefer: 'return=minimal' },
+      body,
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    dirtyTables.clear();
+    setCloudStatus('synced');
+  } catch (err) {
+    setCloudStatus('error', err.message || 'network error');
+  }
+}
+function scheduleCloudSave() {
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(cloudSaveNow, 1200);
+}
+
+document.getElementById('dataBarSyncNow').addEventListener('click', () => {
+  if (dirtyTables.size > 0) cloudSaveNow();
+  else cloudLoad();
+});
+
+cloudLoad(); // pull whatever's already in the database as soon as the page opens
+
+// ================= BACKUP FILE EXPORT / IMPORT (optional, secondary to cloud sync) =================
+// Not needed for normal use — the cloud database above handles day-to-day saving. These buttons
+// are just a manual safety net: a local JSON copy you can keep, or restore from if needed.
+const supportsFilePicker = 'showSaveFilePicker' in window && 'showOpenFilePicker' in window;
+
+async function doGlobalSave() {
+  const text = JSON.stringify(gatherAllState(), null, 2);
+  if (supportsFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: 'yohan-budget-backup.json',
+        types: [{ description: 'Dashboard backup', accept: { 'application/json': ['.json'] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(text);
+      await writable.close();
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      // fall through to plain download below
+    }
+  }
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'yohan-budget-backup.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function doGlobalOpen() {
+  if (supportsFilePicker) {
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: 'Dashboard backup', accept: { 'application/json': ['.json'] } }],
+      });
+      const file = await handle.getFile();
+      const text = await file.text();
+      applyAllState(JSON.parse(text));
+      cloudSaveNow(); // push the restored backup up to the cloud too
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      alert('Couldn\'t open that file — is it a JSON backup exported from this dashboard?');
+      return;
+    }
+  }
+  document.getElementById('dataBarLoadInput').click();
+}
+
+document.getElementById('dataBarSave').addEventListener('click', doGlobalSave);
+document.getElementById('dataBarOpen').addEventListener('click', doGlobalOpen);
+document.getElementById('dataBarLoadInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      applyAllState(JSON.parse(reader.result));
+      cloudSaveNow(); // push the restored backup up to the cloud too
+    } catch (err) {
+      alert('Couldn\'t read that file — is it a JSON backup exported from this dashboard?');
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+});
+</script>
+</body>
+</html>
